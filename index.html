@@ -52,7 +52,7 @@ a.sym{color:var(--ink);text-decoration:underline;text-decoration-color:var(--lin
 #rng{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-bottom:12px}#rng button{padding:0;font-size:14px}#rng [aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#10191e);font-weight:600}
 .strip a{color:inherit;text-decoration:none}.strip a b{color:var(--accent)}
 #cbox{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}#cbox iframe{display:block;width:100%;height:380px;border:0;scroll-margin-top:12px}
-#night{margin:20px 0}#night h2{font-size:18px;margin:0}#night p{color:var(--sub);font-size:13px;margin:2px 0 8px}#night iframe{display:block;width:100%;border:0}
+#night{margin:20px 0}#night h2{font-size:18px;margin:0}#night p{color:var(--sub);font-size:13px;margin:2px 0 8px}#night iframe{display:block;width:100%;max-width:300px;border:0}
 @media(max-width:640px){main{padding-top:14px}h1{font-size:24px}.range{display:none}.bar{grid-template-columns:1fr auto}.bar form{grid-column:1/-1}td{padding:10px 4px}th{padding:6px 4px}.now{font-size:19px}.sym{font-size:17px}}
 </style>
 </head>
@@ -82,7 +82,7 @@ a.sym{color:var(--ink);text-decoration:underline;text-decoration-color:var(--lin
 
 <div id="day"><table><thead><tr><th>銘柄</th><th>前日終値</th><th>現在値</th><th>前日比</th><th class="range">当日の安値〜高値</th><th class="act"></th></tr></thead><tbody id="rows"></tbody></table></div>
 <section id="night"><h2>オーバーナイト <span id="nstate"></span></h2>
-<p>日本時間10:00〜18:00（夏時間は9:00〜17:00）の夜間市場。変動率は前回の夜間取引の終値と比べた値で、通常取引の終値との差ではありません。</p>
+<p>日本時間10:00〜18:00（夏時間は9:00〜17:00）の夜間市場。「終値との差」は通常取引の終値と比べた値で、Yahoo Financeと同じ見方です。見るのは「値」の列だけで大丈夫です。</p>
 <div id="nbox"></div>
 <p>価格提供: <a href="https://jp.tradingview.com/" target="_blank" rel="noopener nofollow">TradingView</a>（Blue Ocean ATS）</p></section>
 
@@ -103,7 +103,7 @@ const load=(k,d)=>{try{const v=localStorage.getItem('board.'+k);return v===null?
 const save=(k,v)=>{try{localStorage.setItem('board.'+k,JSON.stringify(v))}catch{say('このブラウザーでは設定を保存できません。閉じると消えます。')}};
 let syms=load('syms',['KEEL','HIVE','LUNR','RDW']),key=load('key',''),sort=load('sort','manual'),jp=load('jp',false);
 const PER=[['5DayPriceReturnDaily','5日'],['','1ヶ月'],['13WeekPriceReturnDaily','3ヶ月'],['26WeekPriceReturnDaily','6ヶ月'],['yearToDatePriceReturnDaily','年初来'],['52WeekPriceReturnDaily','1年']];
-let per=load('per',{}),base=load('base',{}),key2=load('key2',''),tdAt=0;const q={};let busy=false,again=false,timer=0,nextAt=0;
+let per=load('per',{}),base=load('base',{}),key2=load('key2',''),tdAt=0,ready=false;const q={};let busy=false,again=false,timer=0,nextAt=0;
 const fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:Math.abs(n)<1?4:2});
 const sign=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
 const tf=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -195,6 +195,7 @@ async function update(){
     }
     draw();await wait(120);
   }
+  ready=true;night();
   if(!stop&&!fail){await closes();await periods()}
   draw();busy=false;$('refresh').disabled=false;
   if(stop==='key'){say('APIキーが正しくないようです。設定し直してください。');$('setup').hidden=false;$('status').textContent='停止中';return}
@@ -244,10 +245,12 @@ function charts(){
 function night(){charts();
   const on=isNight();$('nstate').textContent=on?'（取引時間中）':'（時間外・直近の価格）';
   if(on!==pos){pos=on;on?$('day').before($('night')):$('day').after($('night'));shown=''}
-  const sig=syms.join()+dark.matches;if(sig===shown)return;shown=sig;$('nbox').replaceChildren();
+  if(on&&key&&!ready)return; // 終値が届いてから1回だけ読み込む
+  const ref=s=>on&&q[s]?.c>0?+q[s].c.toFixed(4):0;
+  const sig=syms.map(s=>s+ref(s)).join()+dark.matches;if(sig===shown)return;shown=sig;$('nbox').replaceChildren();
   if(!syms.length)return;
-  const f=el('iframe');f.title='オーバーナイト株価';f.style.height=(100+36*syms.length)+'px';
-  f.src=tv('market-quotes',{symbolsGroups:[{name:'Overnight',symbols:syms.map(s=>({name:'BOATS:'+s}))}],showSymbolLogo:false});
+  const f=el('iframe');f.title='オーバーナイト株価';f.style.height=(90+36*syms.reduce((n,s)=>n+(ref(s)?4:2),0))+'px';
+  f.src=tv('market-quotes',{symbolsGroups:syms.map(s=>{const c=ref(s),b='BOATS:'+s;return{name:s,symbols:[{name:b,displayName:'夜間の株価'},...(c?[{name:b+'-'+c,displayName:'終値との差（$）'},{name:'('+b+'/'+c+'-1)*100',displayName:'終値との差（%）'}]:[])]}}),showSymbolLogo:false});
   $('nbox').append(f)}
 dark.addEventListener('change',night);setInterval(night,30000);
 $('setup').hidden=!!key;$('setup2').hidden=!key||!!key2;tone();draw();night();update();
