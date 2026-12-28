@@ -28,8 +28,8 @@ button.main{background:var(--accent);border-color:var(--accent);color:light-dark
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 form{display:flex;gap:8px}form input{flex:1}
 .bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin:16px 0}
-#setup{margin-top:16px;padding:16px;background:var(--panel);border-radius:8px}
-#setup h2{font-size:18px;margin:0 0 6px}#setup ol{margin:0 0 12px;padding-left:1.4em}
+#setup,#setup2{margin-top:16px;padding:16px;background:var(--panel);border-radius:8px}
+#setup h2,#setup2 h2{font-size:18px;margin:0 0 6px}#setup ol,#setup2 ol{margin:0 0 12px;padding-left:1.4em}
 a{color:var(--accent)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th{white-space:nowrap;font-size:13px;font-weight:500;color:var(--sub);text-align:right;padding:6px 8px;border-bottom:2px solid var(--ink)}
@@ -67,6 +67,13 @@ a.sym{color:var(--ink);text-decoration:underline;text-decoration-color:var(--lin
 <form id="keyForm"><input id="key" type="password" autocomplete="off" aria-label="FinnhubのAPIキー" placeholder="APIキー"><button class="main">保存</button></form>
 </section>
 
+<section id="setup2" hidden>
+<h2>一覧に「1ヶ月」の％を出す：2つ目の無料キー</h2>
+<ol><li><a href="https://twelvedata.com/register" target="_blank" rel="noopener noreferrer">Twelve Data</a>で無料登録する</li><li>API Keysのキーをコピーして、下に貼る</li></ol>
+<form id="key2Form"><input id="key2" type="password" autocomplete="off" aria-label="Twelve DataのAPIキー" placeholder="Twelve Dataのキー"><button class="main">保存</button></form>
+<p id="msg2" class="bad" role="alert"></p>
+</section>
+
 <div class="bar">
 <form id="addForm"><input id="add" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="追加するティッカー" placeholder="ティッカーを追加（例: AAPL, NVDA）"><button class="main">追加</button></form>
 <select id="sort" aria-label="並び順"><option value="manual">登録順</option><option value="desc">上昇率が高い順</option><option value="asc">下落率が大きい順</option><option value="name">名前順</option></select>
@@ -84,8 +91,9 @@ a.sym{color:var(--ink);text-decoration:underline;text-decoration-color:var(--lin
 <details><summary>設定</summary><div class="opts">
 <label><input id="jp" type="checkbox" style="min-height:20px;width:20px"> 日本式の色にする（上昇を赤、下落を緑）</label>
 <div><button id="editKey">APIキーを変更</button> <button id="delKey">APIキーを削除</button></div>
+<div><button id="editKey2">1ヶ月用のキーを変更</button> <button id="delKey2">1ヶ月用のキーを削除</button></div>
 </div></details>
-<p class="note">銘柄名を押すとチャートに移動します。5日〜1年の騰落率は1日1回程度の更新です。米国株専用、単位はドル。時刻は日本時間。取引時間外の「現在値」は直近の通常取引の価格で、「前日終値」はその1つ前の取引日の終値です。APIキーと銘柄リストはこのブラウザーに保存されます。</p>
+<p class="note">銘柄名を押すとチャートに移動します。5日〜1年の騰落率は、2つ目のキーを入れると日々の終値から計算します（1ヶ月は1ヶ月前の同日、年初来は前年最後の終値が起点）。米国株専用、単位はドル。時刻は日本時間。取引時間外の「現在値」は直近の通常取引の価格で、「前日終値」はその1つ前の取引日の終値です。APIキーと銘柄リストはこのブラウザーに保存されます。</p>
 </main>
 
 <script>
@@ -94,8 +102,8 @@ const $=i=>document.getElementById(i);
 const load=(k,d)=>{try{const v=localStorage.getItem('board.'+k);return v===null?d:JSON.parse(v)}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem('board.'+k,JSON.stringify(v))}catch{say('このブラウザーでは設定を保存できません。閉じると消えます。')}};
 let syms=load('syms',['KEEL','HIVE','LUNR','RDW']),key=load('key',''),sort=load('sort','manual'),jp=load('jp',false);
-const PER=[['5DayPriceReturnDaily','5日'],['13WeekPriceReturnDaily','3ヶ月'],['26WeekPriceReturnDaily','6ヶ月'],['yearToDatePriceReturnDaily','年初来'],['52WeekPriceReturnDaily','1年']];
-let per=load('per',{});const q={};let busy=false,again=false,timer=0,nextAt=0;
+const PER=[['5DayPriceReturnDaily','5日'],['','1ヶ月'],['13WeekPriceReturnDaily','3ヶ月'],['26WeekPriceReturnDaily','6ヶ月'],['yearToDatePriceReturnDaily','年初来'],['52WeekPriceReturnDaily','1年']];
+let per=load('per',{}),base=load('base',{}),key2=load('key2',''),tdAt=0;const q={};let busy=false,again=false,timer=0,nextAt=0;
 const fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:Math.abs(n)<1?4:2});
 const sign=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
 const tf=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -119,8 +127,11 @@ function draw(){
     b.onclick=()=>{syms=syms.filter(x=>x!==s);delete q[s];save('syms',syms);draw();night()};act.append(b);
     tr.append(name,el('td','prev',ok?fmt(d.pc):'—'),el('td','now',ok?fmt(d.c):'—'),chg,el('td','range',ok&&d.l&&d.h?fmt(d.l)+' 〜 '+fmt(d.h):'—'),act);
     const p2=el('tr','per'),pd=el('td'),st=el('div','strip');pd.colSpan=6;
-    for(const [k,label] of PER){const v=per[s]?.v?.[k],c=el('div');c.append(el('small','',label),el('b',typeof v!=='number'?'':v>0?'up':v<0?'down':'',typeof v==='number'?(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1)+'%':'—'));st.append(c)}
-    const m=el('a');m.href='#chart-'+s;m.append(el('small','','1ヶ月'),el('b','','見る↓'));m.onclick=e=>{e.preventDefault();setRange('1M');jump(s)};st.children[0].after(m);
+    const cell=(label,v)=>{const c=el('div');c.append(el('small','',label),el('b',typeof v!=='number'?'':v>0?'up':v<0?'down':'',typeof v==='number'?(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(Math.abs(v)>=1000?0:1)+'%':'—'));st.append(c)};
+    for(const [k,label] of PER){
+      const b=base[s]?.b?.[k||'1M'],own=ok&&b?(d.c-b)/b*100:undefined;
+      if(k||own!==undefined||key2)cell(label,own??per[s]?.v?.[k]);
+      else{const m=el('a');m.href='#setup2';m.append(el('small','','1ヶ月'),el('b','','設定'));m.onclick=e=>{e.preventDefault();$('setup2').hidden=false;$('setup2').scrollIntoView({behavior:'smooth'})};st.append(m)}}
     pd.append(st);p2.append(pd);return [tr,p2]}));
   if(!syms.length){const tr=el('tr'),td=el('td','','銘柄がありません。上の欄から追加してください。');td.colSpan=6;tr.append(td);$('rows').append(tr)}
 }
@@ -135,12 +146,34 @@ async function get(s){
   return d.c&&d.pc?d:{err:'データなし'};
 }
 
+// 日々の終値から各期間の起点を決める。起点は「最終取引日のN ヶ月前」以前で最も新しい終値（年初来は前年最後の終値）
+const nyDay=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(t*1000);
+function back(day,n){const [y,m,d]=day.split('-').map(Number),x=new Date(Date.UTC(y,m-1-n,1)),last=new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).getUTCDate();x.setUTCDate(Math.min(d,last));return x.toISOString().slice(0,10)}
+function anchors(rows,day){
+  const past=rows.map(v=>[v.datetime.slice(0,10),+v.close]).filter(v=>v[1]>0&&v[0]<day).sort((a,b)=>a[0]<b[0]?1:-1);
+  const at=lim=>past.find(v=>v[0]<=lim)?.[1];
+  return{'5DayPriceReturnDaily':past[4]?.[1],'1M':at(back(day,1)),'13WeekPriceReturnDaily':at(back(day,3)),'26WeekPriceReturnDaily':at(back(day,6)),yearToDatePriceReturnDaily:at((+day.slice(0,4)-1)+'-12-31'),'52WeekPriceReturnDaily':at(back(day,12))}}
+async function closes(){
+  if(!key2||Date.now()-tdAt<61000)return;
+  const todo=syms.filter(s=>q[s]?.t&&!(base[s]?.day===nyDay(q[s].t))&&!(base[s]?.bad>Date.now()-36e5)).slice(0,8);if(!todo.length)return;
+  tdAt=Date.now();
+  try{
+    const res=await fetch('https://api.twelvedata.com/time_series?symbol='+encodeURIComponent(todo.join(','))+'&interval=1day&outputsize=280&apikey='+encodeURIComponent(key2),{cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000)});
+    const j=await res.json();
+    if(j.code===401||j.code===403){$('msg2').textContent='キーが正しくないようです。貼り直してください。';$('setup2').hidden=false;return}
+    if(j.code===429){$('msg2').textContent='';return}
+    for(const s of todo){const x=todo.length===1?j:j[s],day=nyDay(q[s].t);
+      base[s]=Array.isArray(x?.values)?{day,b:anchors(x.values,day)}:x?.code===429?base[s]:{...base[s],bad:Date.now()};if(!base[s])delete base[s]}
+    $('msg2').textContent='';save('base',base);
+  }catch{$('msg2').textContent='1ヶ月のデータを取得できませんでした。1分後に再試行します。';$('setup2').hidden=false;return}
+  $('setup2').hidden=true}
+
 // 期間騰落率は日次データなので3時間ごとに取り直す
 async function periods(){
   for(const s of syms.filter(s=>!per[s]||Date.now()-per[s].at>108e5).slice(0,8)){
     try{const r=await fetch('https://finnhub.io/api/v1/stock/metric?symbol='+encodeURIComponent(s)+'&metric=all&token='+encodeURIComponent(key),{cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)});
       if(r.status===429)return;if(!r.ok){per[s]={...per[s],at:Date.now()};continue}
-      const m=(await r.json()).metric||{};per[s]={at:Date.now(),v:Object.fromEntries(PER.map(([k])=>[k,m[k]]))};save('per',per)}catch{return}
+      const m=(await r.json()).metric||{};per[s]={at:Date.now(),v:Object.fromEntries(PER.filter(([k])=>k).map(([k])=>[k,m[k]]))};save('per',per)}catch{return}
     await wait(120)}}
 
 // 無料枠は1分60回。1銘柄1回なので、銘柄数に応じて間隔を延ばす
@@ -162,7 +195,7 @@ async function update(){
     }
     draw();await wait(120);
   }
-  if(!stop&&!fail)await periods();
+  if(!stop&&!fail){await closes();await periods()}
   draw();busy=false;$('refresh').disabled=false;
   if(stop==='key'){say('APIキーが正しくないようです。設定し直してください。');$('setup').hidden=false;$('status').textContent='停止中';return}
   if(stop==='limit'){say('無料枠の回数上限に達しました。1分後に再開します。');delay=60000}
@@ -171,7 +204,7 @@ async function update(){
   plan(again&&!stop?1000:delay);
 }
 
-$('keyForm').onsubmit=e=>{e.preventDefault();const v=$('key').value.trim();if(!v)return;key=v;save('key',key);$('key').value='';$('setup').hidden=true;say('');update()};
+$('keyForm').onsubmit=e=>{e.preventDefault();const v=$('key').value.trim();if(!v)return;key=v;save('key',key);$('key').value='';$('setup').hidden=true;$('setup2').hidden=!!key2;say('');update()};
 $('addForm').onsubmit=e=>{e.preventDefault();
   const v=$('add').value.normalize('NFKC').toUpperCase().split(/[\s,、]+/).filter(Boolean),bad=v.filter(s=>!/^[A-Z][A-Z0-9.\-]{0,9}$/.test(s));
   const add=[...new Set(v)].filter(s=>!bad.includes(s)&&!syms.includes(s));
@@ -183,6 +216,9 @@ $('sort').value=sort;$('sort').onchange=()=>{sort=$('sort').value;save('sort',so
 $('refresh').onclick=()=>key?update():$('key').focus();
 $('jp').checked=jp;const tone=()=>document.documentElement.classList.toggle('jp',jp);
 $('jp').onchange=()=>{jp=$('jp').checked;save('jp',jp);tone()};
+$('key2Form').onsubmit=e=>{e.preventDefault();const v=$('key2').value.trim();if(!v)return;key2=v;save('key2',v);$('key2').value='';$('setup2').hidden=true;$('msg2').textContent='';tdAt=0;base={};save('base',base);draw();if(key)busy?again=true:update()};
+$('editKey2').onclick=()=>{$('setup2').hidden=false;$('key2').focus()};
+$('delKey2').onclick=()=>{key2='';base={};save('key2','');save('base',base);draw()};
 $('editKey').onclick=()=>{$('setup').hidden=false;$('key').focus()};
 $('delKey').onclick=()=>{key='';save('key','');clearTimeout(timer);$('setup').hidden=false;$('status').textContent='APIキー未設定'};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&key&&!busy)plan(Math.max(0,nextAt-Date.now()))});
@@ -214,7 +250,7 @@ function night(){charts();
   f.src=tv('market-quotes',{symbolsGroups:[{name:'Overnight',symbols:syms.map(s=>({name:'BOATS:'+s}))}],showSymbolLogo:false});
   $('nbox').append(f)}
 dark.addEventListener('change',night);setInterval(night,30000);
-$('setup').hidden=!!key;tone();draw();night();update();
+$('setup').hidden=!!key;$('setup2').hidden=!key||!!key2;tone();draw();night();update();
 }
 </script>
 </body>
