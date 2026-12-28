@@ -45,10 +45,12 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 .opts{display:grid;gap:12px;max-width:520px}.opts label{display:flex;gap:8px;align-items:center}
 .note{color:var(--sub);font-size:13px;margin-top:16px}
 tr.main td{border-bottom:0;padding-bottom:4px}tr.per td{padding:0 0 12px;text-align:left}
-.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--panel);border-radius:6px;padding:6px 2px;text-align:center;font-size:13px;line-height:1.35}
+.strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--panel);border-radius:6px;padding:6px 2px;text-align:center;font-size:13px;line-height:1.35}
 .strip small{display:block;color:var(--sub);font-size:12px}.strip b{font-weight:600}
 a.sym{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
 #charts{margin-top:28px}#charts h2{font-size:18px;margin:0}#charts>p{color:var(--sub);font-size:13px;margin:2px 0 10px}
+#rng{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-bottom:12px}#rng button{padding:0;font-size:14px}#rng [aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#10191e);font-weight:600}
+.strip a{color:inherit;text-decoration:none}.strip a b{color:var(--accent)}
 #cbox{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}#cbox iframe{display:block;width:100%;height:380px;border:0;scroll-margin-top:12px}
 #night{margin:20px 0}#night h2{font-size:18px;margin:0}#night p{color:var(--sub);font-size:13px;margin:2px 0 8px}#night iframe{display:block;width:100%;border:0}
 @media(max-width:640px){main{padding-top:14px}h1{font-size:24px}.range{display:none}.bar{grid-template-columns:1fr auto}.bar form{grid-column:1/-1}td{padding:10px 4px}th{padding:6px 4px}.now{font-size:19px}.sym{font-size:17px}}
@@ -77,7 +79,7 @@ a.sym{color:var(--ink);text-decoration:underline;text-decoration-color:var(--lin
 <div id="nbox"></div>
 <p>価格提供: <a href="https://jp.tradingview.com/" target="_blank" rel="noopener nofollow">TradingView</a>（Blue Ocean ATS）</p></section>
 
-<section id="charts"><h2>チャート</h2><p>1日・5日・1ヶ月・6ヶ月・年初来・1年を切り替えられます。株価は15分遅れです。価格提供: <a href="https://jp.tradingview.com/" target="_blank" rel="noopener nofollow">TradingView</a></p><div id="cbox"></div></section>
+<section id="charts"><h2>チャート</h2><p>下のボタンで、全銘柄の期間をまとめて切り替えられます。株価は15分遅れです。価格提供: <a href="https://jp.tradingview.com/" target="_blank" rel="noopener nofollow">TradingView</a></p><div id="rng" role="group" aria-label="全銘柄のチャート期間"></div><div id="cbox"></div></section>
 
 <details><summary>設定</summary><div class="opts">
 <label><input id="jp" type="checkbox" style="min-height:20px;width:20px"> 日本式の色にする（上昇を赤、下落を緑）</label>
@@ -109,7 +111,7 @@ function draw(){
   if(sort==='desc'||sort==='asc')list.sort((a,b)=>{const x=pct(a),y=pct(b);if(x===null)return y===null?0:1;if(y===null)return -1;return sort==='desc'?y-x:x-y});
   $('rows').replaceChildren(...list.flatMap(s=>{
     const d=q[s]||{},ok=!!d.c,tr=el('tr','main'),name=el('td');
-    const link=el('a','sym',s);link.href='#chart-'+s;link.onclick=e=>{e.preventDefault();document.getElementById('chart-'+s)?.scrollIntoView({behavior:'smooth'})};
+    const link=el('a','sym',s);link.href='#chart-'+s;link.onclick=e=>{e.preventDefault();jump(s)};
     name.append(link,el('span','time'+(d.err?' bad':''),d.err||(ok&&d.t?tf.format(d.t*1000):'')));
     const chg=el('td','chg');
     if(ok){const c=Math.round((d.c-d.pc)*1e4)/1e4,p=pct(s);chg.classList.add(c>0?'up':c<0?'down':'flat');chg.append(el('b','',(p>0?'+':p<0?'−':'')+Math.abs(p).toFixed(2)+'%'),el('span','',sign(c)))}else chg.textContent='—';
@@ -118,6 +120,7 @@ function draw(){
     tr.append(name,el('td','prev',ok?fmt(d.pc):'—'),el('td','now',ok?fmt(d.c):'—'),chg,el('td','range',ok&&d.l&&d.h?fmt(d.l)+' 〜 '+fmt(d.h):'—'),act);
     const p2=el('tr','per'),pd=el('td'),st=el('div','strip');pd.colSpan=6;
     for(const [k,label] of PER){const v=per[s]?.v?.[k],c=el('div');c.append(el('small','',label),el('b',typeof v!=='number'?'':v>0?'up':v<0?'down':'',typeof v==='number'?(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1)+'%':'—'));st.append(c)}
+    const m=el('a');m.href='#chart-'+s;m.append(el('small','','1ヶ月'),el('b','','見る↓'));m.onclick=e=>{e.preventDefault();setRange('1M');jump(s)};st.children[0].after(m);
     pd.append(st);p2.append(pd);return [tr,p2]}));
   if(!syms.length){const tr=el('tr'),td=el('td','','銘柄がありません。上の欄から追加してください。');td.colSpan=6;tr.append(td);$('rows').append(tr)}
 }
@@ -188,13 +191,18 @@ const nyf=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'
 function isNight(d=new Date()){const o={};for(const x of nyf.formatToParts(d))o[x.type]=x.value;const h=+o.hour,w=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(o.weekday);return h>=20?w<=4:h<4&&w>=1&&w<=5}
 const dark=matchMedia('(prefers-color-scheme:dark)');let shown='',pos=null;
 const tv=(kind,cfg)=>'https://s.tradingview.com/embed-widget/'+kind+'/?locale=ja#'+encodeURIComponent(JSON.stringify({width:'100%',height:'100%',colorTheme:dark.matches?'dark':'light',...cfg}));
-let cdark=null;
+const jump=s=>document.getElementById('chart-'+s)?.scrollIntoView({behavior:'smooth'});
+let range=load('range','1M');
+function setRange(v){if(v!==range){range=v;save('range',v)}charts()}
+for(const [v,t] of [['1D','1日'],['5D','5日'],['1M','1ヶ月'],['6M','6ヶ月'],['YTD','年初来'],['12M','1年']]){const b=el('button','',t);b.dataset.v=v;b.onclick=()=>setRange(v);$('rng').append(b)}
+let cdark='';
 function charts(){
-  const box=$('cbox');if(cdark!==dark.matches){cdark=dark.matches;box.replaceChildren()}
+  const box=$('cbox');if(cdark!==range+dark.matches){cdark=range+dark.matches;box.replaceChildren()}
+  for(const b of $('rng').children)b.setAttribute('aria-pressed',b.dataset.v===range);
   for(const f of [...box.children])if(!syms.includes(f.id.slice(6)))f.remove();
   for(const s of syms)if(!document.getElementById('chart-'+s)){
     const f=el('iframe');f.id='chart-'+s;f.title=s+'のチャート';f.loading='lazy';
-    f.src=tv('symbol-overview',{symbols:[[s,s+'|1D']],chartOnly:false,showVolume:true,hideDateRanges:false,changeMode:'price-and-percent',chartType:'area',dateRanges:['1d|1','5d|5','1m|30','6m|120','ytd|1D','12m|1D']});
+    f.src=tv('symbol-overview',{symbols:[[s,s+'|'+range]],chartOnly:false,showVolume:true,hideDateRanges:false,changeMode:'price-and-percent',chartType:'area',dateRanges:['1d|1','5d|5','1m|30','6m|120','ytd|1D','12m|1D']});
     box.append(f)}
   $('charts').hidden=!syms.length}
 function night(){charts();
