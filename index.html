@@ -44,6 +44,12 @@ details{margin-top:20px;border-top:1px solid var(--line);padding-top:8px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--accent)}
 .opts{display:grid;gap:12px;max-width:520px}.opts label{display:flex;gap:8px;align-items:center}
 .note{color:var(--sub);font-size:13px;margin-top:16px}
+tr.main td{border-bottom:0;padding-bottom:4px}tr.per td{padding:0 0 12px;text-align:left}
+.strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--panel);border-radius:6px;padding:6px 2px;text-align:center;font-size:13px;line-height:1.35}
+.strip small{display:block;color:var(--sub);font-size:12px}.strip b{font-weight:600}
+a.sym{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+#charts{margin-top:28px}#charts h2{font-size:18px;margin:0}#charts>p{color:var(--sub);font-size:13px;margin:2px 0 10px}
+#cbox{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}#cbox iframe{display:block;width:100%;height:380px;border:0;scroll-margin-top:12px}
 #night{margin:20px 0}#night h2{font-size:18px;margin:0}#night p{color:var(--sub);font-size:13px;margin:2px 0 8px}#night iframe{display:block;width:100%;border:0}
 @media(max-width:640px){main{padding-top:14px}h1{font-size:24px}.range{display:none}.bar{grid-template-columns:1fr auto}.bar form{grid-column:1/-1}td{padding:10px 4px}th{padding:6px 4px}.now{font-size:19px}.sym{font-size:17px}}
 </style>
@@ -71,11 +77,13 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 <div id="nbox"></div>
 <p>価格提供: <a href="https://jp.tradingview.com/" target="_blank" rel="noopener nofollow">TradingView</a>（Blue Ocean ATS）</p></section>
 
+<section id="charts"><h2>チャート</h2><p>1日・5日・1ヶ月・6ヶ月・年初来・1年を切り替えられます。株価は15分遅れです。価格提供: <a href="https://jp.tradingview.com/" target="_blank" rel="noopener nofollow">TradingView</a></p><div id="cbox"></div></section>
+
 <details><summary>設定</summary><div class="opts">
 <label><input id="jp" type="checkbox" style="min-height:20px;width:20px"> 日本式の色にする（上昇を赤、下落を緑）</label>
 <div><button id="editKey">APIキーを変更</button> <button id="delKey">APIキーを削除</button></div>
 </div></details>
-<p class="note">米国株専用、単位はドル。時刻は日本時間。取引時間外の「現在値」は直近の通常取引の価格で、「前日終値」はその1つ前の取引日の終値です。APIキーと銘柄リストはこのブラウザーに保存されます。</p>
+<p class="note">銘柄名を押すとチャートに移動します。5日〜1年の騰落率は1日1回程度の更新です。米国株専用、単位はドル。時刻は日本時間。取引時間外の「現在値」は直近の通常取引の価格で、「前日終値」はその1つ前の取引日の終値です。APIキーと銘柄リストはこのブラウザーに保存されます。</p>
 </main>
 
 <script>
@@ -84,7 +92,8 @@ const $=i=>document.getElementById(i);
 const load=(k,d)=>{try{const v=localStorage.getItem('board.'+k);return v===null?d:JSON.parse(v)}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem('board.'+k,JSON.stringify(v))}catch{say('このブラウザーでは設定を保存できません。閉じると消えます。')}};
 let syms=load('syms',['KEEL','HIVE','LUNR','RDW']),key=load('key',''),sort=load('sort','manual'),jp=load('jp',false);
-const q={};let busy=false,again=false,timer=0,nextAt=0;
+const PER=[['5DayPriceReturnDaily','5日'],['13WeekPriceReturnDaily','3ヶ月'],['26WeekPriceReturnDaily','6ヶ月'],['yearToDatePriceReturnDaily','年初来'],['52WeekPriceReturnDaily','1年']];
+let per=load('per',{});const q={};let busy=false,again=false,timer=0,nextAt=0;
 const fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:Math.abs(n)<1?4:2});
 const sign=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
 const tf=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -98,15 +107,18 @@ function draw(){
   let list=[...syms];
   if(sort==='name')list.sort();
   if(sort==='desc'||sort==='asc')list.sort((a,b)=>{const x=pct(a),y=pct(b);if(x===null)return y===null?0:1;if(y===null)return -1;return sort==='desc'?y-x:x-y});
-  $('rows').replaceChildren(...list.map(s=>{
-    const d=q[s]||{},ok=!!d.c,tr=el('tr'),name=el('td');
-    name.append(el('span','sym',s),el('span','time'+(d.err?' bad':''),d.err||(ok&&d.t?tf.format(d.t*1000):'')));
+  $('rows').replaceChildren(...list.flatMap(s=>{
+    const d=q[s]||{},ok=!!d.c,tr=el('tr','main'),name=el('td');
+    const link=el('a','sym',s);link.href='#chart-'+s;link.onclick=e=>{e.preventDefault();document.getElementById('chart-'+s)?.scrollIntoView({behavior:'smooth'})};
+    name.append(link,el('span','time'+(d.err?' bad':''),d.err||(ok&&d.t?tf.format(d.t*1000):'')));
     const chg=el('td','chg');
     if(ok){const c=Math.round((d.c-d.pc)*1e4)/1e4,p=pct(s);chg.classList.add(c>0?'up':c<0?'down':'flat');chg.append(el('b','',(p>0?'+':p<0?'−':'')+Math.abs(p).toFixed(2)+'%'),el('span','',sign(c)))}else chg.textContent='—';
     const act=el('td','act'),b=el('button','','×');b.setAttribute('aria-label',s+'を削除');
     b.onclick=()=>{syms=syms.filter(x=>x!==s);delete q[s];save('syms',syms);draw();night()};act.append(b);
     tr.append(name,el('td','prev',ok?fmt(d.pc):'—'),el('td','now',ok?fmt(d.c):'—'),chg,el('td','range',ok&&d.l&&d.h?fmt(d.l)+' 〜 '+fmt(d.h):'—'),act);
-    return tr}));
+    const p2=el('tr','per'),pd=el('td'),st=el('div','strip');pd.colSpan=6;
+    for(const [k,label] of PER){const v=per[s]?.v?.[k],c=el('div');c.append(el('small','',label),el('b',typeof v!=='number'?'':v>0?'up':v<0?'down':'',typeof v==='number'?(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1)+'%':'—'));st.append(c)}
+    pd.append(st);p2.append(pd);return [tr,p2]}));
   if(!syms.length){const tr=el('tr'),td=el('td','','銘柄がありません。上の欄から追加してください。');td.colSpan=6;tr.append(td);$('rows').append(tr)}
 }
 
@@ -119,6 +131,14 @@ async function get(s){
   const d=await r.json();
   return d.c&&d.pc?d:{err:'データなし'};
 }
+
+// 期間騰落率は日次データなので3時間ごとに取り直す
+async function periods(){
+  for(const s of syms.filter(s=>!per[s]||Date.now()-per[s].at>108e5).slice(0,8)){
+    try{const r=await fetch('https://finnhub.io/api/v1/stock/metric?symbol='+encodeURIComponent(s)+'&metric=all&token='+encodeURIComponent(key),{cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)});
+      if(r.status===429)return;if(!r.ok){per[s]={...per[s],at:Date.now()};continue}
+      const m=(await r.json()).metric||{};per[s]={at:Date.now(),v:Object.fromEntries(PER.map(([k])=>[k,m[k]]))};save('per',per)}catch{return}
+    await wait(120)}}
 
 // 無料枠は1分60回。1銘柄1回なので、銘柄数に応じて間隔を延ばす
 const gap=()=>Math.max(15000,syms.length*1300);
@@ -139,6 +159,7 @@ async function update(){
     }
     draw();await wait(120);
   }
+  if(!stop&&!fail)await periods();
   draw();busy=false;$('refresh').disabled=false;
   if(stop==='key'){say('APIキーが正しくないようです。設定し直してください。');$('setup').hidden=false;$('status').textContent='停止中';return}
   if(stop==='limit'){say('無料枠の回数上限に達しました。1分後に再開します。');delay=60000}
@@ -166,13 +187,23 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&key&&!bus
 const nyf=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',hourCycle:'h23'});
 function isNight(d=new Date()){const o={};for(const x of nyf.formatToParts(d))o[x.type]=x.value;const h=+o.hour,w=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(o.weekday);return h>=20?w<=4:h<4&&w>=1&&w<=5}
 const dark=matchMedia('(prefers-color-scheme:dark)');let shown='',pos=null;
-function night(){
+const tv=(kind,cfg)=>'https://s.tradingview.com/embed-widget/'+kind+'/?locale=ja#'+encodeURIComponent(JSON.stringify({width:'100%',height:'100%',colorTheme:dark.matches?'dark':'light',...cfg}));
+let cdark=null;
+function charts(){
+  const box=$('cbox');if(cdark!==dark.matches){cdark=dark.matches;box.replaceChildren()}
+  for(const f of [...box.children])if(!syms.includes(f.id.slice(6)))f.remove();
+  for(const s of syms)if(!document.getElementById('chart-'+s)){
+    const f=el('iframe');f.id='chart-'+s;f.title=s+'のチャート';f.loading='lazy';
+    f.src=tv('symbol-overview',{symbols:[[s,s+'|1D']],chartOnly:false,showVolume:true,hideDateRanges:false,changeMode:'price-and-percent',chartType:'area',dateRanges:['1d|1','5d|5','1m|30','6m|120','ytd|1D','12m|1D']});
+    box.append(f)}
+  $('charts').hidden=!syms.length}
+function night(){charts();
   const on=isNight();$('nstate').textContent=on?'（取引時間中）':'（時間外・直近の価格）';
   if(on!==pos){pos=on;on?$('day').before($('night')):$('day').after($('night'));shown=''}
   const sig=syms.join()+dark.matches;if(sig===shown)return;shown=sig;$('nbox').replaceChildren();
   if(!syms.length)return;
   const f=el('iframe');f.title='オーバーナイト株価';f.style.height=(100+36*syms.length)+'px';
-  f.src='https://s.tradingview.com/embed-widget/market-quotes/?locale=ja#'+encodeURIComponent(JSON.stringify({width:'100%',height:'100%',symbolsGroups:[{name:'Overnight',symbols:syms.map(s=>({name:'BOATS:'+s}))}],showSymbolLogo:false,colorTheme:dark.matches?'dark':'light'}));
+  f.src=tv('market-quotes',{symbolsGroups:[{name:'Overnight',symbols:syms.map(s=>({name:'BOATS:'+s}))}],showSymbolLogo:false});
   $('nbox').append(f)}
 dark.addEventListener('change',night);setInterval(night,30000);
 $('setup').hidden=!!key;tone();draw();night();update();
