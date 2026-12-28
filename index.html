@@ -82,14 +82,15 @@ a.sym{color:var(--ink);text-decoration:underline;text-decoration-color:var(--lin
 
 <div id="day"><table><thead><tr><th>銘柄</th><th>前日終値</th><th>現在値</th><th>前日比</th><th class="range">当日の安値〜高値</th><th class="act"></th></tr></thead><tbody id="rows"></tbody></table></div>
 <section id="night"><h2>オーバーナイト <span id="nstate"></span></h2>
-<p>日本時間10:00〜18:00（夏時間は9:00〜17:00）の夜間市場。「終値との差」は通常取引の終値と比べた値で、Yahoo Financeと同じ見方です。見るのは「値」の列だけで大丈夫です。</p>
-<div id="nbox"></div>
+<p>日本時間10:00〜18:00（夏時間は9:00〜17:00）の夜間市場。「終値との差」は通常取引の終値と比べた値で、Yahoo Financeと同じ見方で、通常取引が始まる23:30（夏時間は22:30）まで出ます。見るのは「値」の列だけで大丈夫です。</p>
+<div id="nbox"></div><p id="noff" hidden></p>
 <p>価格提供: <a href="https://jp.tradingview.com/" target="_blank" rel="noopener nofollow">TradingView</a>（Blue Ocean ATS）</p></section>
 
 <section id="charts"><h2>チャート</h2><p>下のボタンで、全銘柄の期間をまとめて切り替えられます。株価は15分遅れです。価格提供: <a href="https://jp.tradingview.com/" target="_blank" rel="noopener nofollow">TradingView</a></p><div id="rng" role="group" aria-label="全銘柄のチャート期間"></div><div id="cbox"></div></section>
 
 <details><summary>設定</summary><div class="opts">
 <label><input id="jp" type="checkbox" style="min-height:20px;width:20px"> 日本式の色にする（上昇を赤、下落を緑）</label>
+<form id="haltForm"><input id="halt" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="オーバーナイトに出さない銘柄"><button>保存</button></form><p class="note" style="margin:0">↑ オーバーナイトに出さない銘柄。夜間市場で取引停止中のものを入れます。再開したら消してください。</p>
 <div><button id="editKey">APIキーを変更</button> <button id="delKey">APIキーを削除</button></div>
 <div><button id="editKey2">1ヶ月用のキーを変更</button> <button id="delKey2">1ヶ月用のキーを削除</button></div>
 </div></details>
@@ -103,6 +104,7 @@ const load=(k,d)=>{try{const v=localStorage.getItem('board.'+k);return v===null?
 const save=(k,v)=>{try{localStorage.setItem('board.'+k,JSON.stringify(v))}catch{say('このブラウザーでは設定を保存できません。閉じると消えます。')}};
 let syms=load('syms',['KEEL','HIVE','LUNR','RDW']),key=load('key',''),sort=load('sort','manual'),jp=load('jp',false);
 const PER=[['5DayPriceReturnDaily','5日'],['','1ヶ月'],['13WeekPriceReturnDaily','3ヶ月'],['26WeekPriceReturnDaily','6ヶ月'],['yearToDatePriceReturnDaily','年初来'],['52WeekPriceReturnDaily','1年']];
+let halt=load('halt',['SOXL','SOXS']);
 let per=load('per',{}),base=load('base',{}),key2=load('key2',''),tdAt=0,ready=false;const q={};let busy=false,again=false,timer=0,nextAt=0;
 const fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:Math.abs(n)<1?4:2});
 const sign=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
@@ -220,12 +222,22 @@ $('jp').onchange=()=>{jp=$('jp').checked;save('jp',jp);tone()};
 $('key2Form').onsubmit=e=>{e.preventDefault();const v=$('key2').value.trim();if(!v)return;key2=v;save('key2',v);$('key2').value='';$('setup2').hidden=true;$('msg2').textContent='';tdAt=0;base={};save('base',base);draw();if(key)busy?again=true:update()};
 $('editKey2').onclick=()=>{$('setup2').hidden=false;$('key2').focus()};
 $('delKey2').onclick=()=>{key2='';base={};save('key2','');save('base',base);draw()};
+$('halt').value=halt.join(', ');
+$('haltForm').onsubmit=e=>{e.preventDefault();halt=[...new Set($('halt').value.normalize('NFKC').toUpperCase().split(/[\s,、]+/).filter(Boolean))];save('halt',halt);$('halt').value=halt.join(', ');night()};
 $('editKey').onclick=()=>{$('setup').hidden=false;$('key').focus()};
 $('delKey').onclick=()=>{key='';save('key','');clearTimeout(timer);$('setup').hidden=false;$('status').textContent='APIキー未設定'};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&key&&!busy)plan(Math.max(0,nextAt-Date.now()))});
 // 夜間市場: 米東部 日〜木 20:00 〜 翌4:00
-const nyf=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',hourCycle:'h23'});
-function isNight(d=new Date()){const o={};for(const x of nyf.formatToParts(d))o[x.type]=x.value;const h=+o.hour,w=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(o.weekday);return h>=20?w<=4:h<4&&w>=1&&w<=5}
+const nyf=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'});
+// 米国の休場日。その日の取引に当たる夜間（前日20:00〜）も休み
+const OFF=['2027-01-01','2027-01-18','2027-02-15','2027-03-26','2027-05-31','2027-06-18','2027-07-05','2027-09-06','2027-11-25','2027-12-24'];
+// night: 夜間取引中 / pre: 夜間終了〜通常取引開始（9:30） / '': それ以外
+function phase(d=new Date()){
+  const o={};for(const x of nyf.formatToParts(d))o[x.type]=x.value;
+  const m=+o.hour*60+ +o.minute,w=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(o.weekday),t=d.getTime()/1000;
+  if(m>=1200)return w<=4&&!OFF.includes(nyDay(t+14400))?'night':'';
+  if(w<1||w>5||OFF.includes(nyDay(t)))return '';
+  return m<240?'night':m<570?'pre':''}
 const dark=matchMedia('(prefers-color-scheme:dark)');let shown='',pos=null;
 const tv=(kind,cfg)=>'https://s.tradingview.com/embed-widget/'+kind+'/?locale=ja#'+encodeURIComponent(JSON.stringify({width:'100%',height:'100%',colorTheme:dark.matches?'dark':'light',...cfg}));
 const jump=s=>document.getElementById('chart-'+s)?.scrollIntoView({behavior:'smooth'});
@@ -243,14 +255,17 @@ function charts(){
     box.append(f)}
   $('charts').hidden=!syms.length}
 function night(){charts();
-  const on=isNight();$('nstate').textContent=on?'（取引時間中）':'（時間外・直近の価格）';
+  const live=syms.filter(s=>!halt.includes(s)),off=syms.filter(s=>halt.includes(s));
+  $('noff').hidden=!off.length;$('noff').textContent=off.join('・')+'：夜間市場（Blue Ocean）で取引停止中のため、価格を出していません。';
+  const ph=phase(),on=!!ph,early=ph==='pre'||ph==='night'&&+nyf.formatToParts(new Date()).find(x=>x.type==='hour').value<10;$('nstate').textContent=ph==='night'?'（取引時間中）':ph?'（終了・最後の価格）':'（時間外・直近の価格）';
   if(on!==pos){pos=on;on?$('day').before($('night')):$('day').after($('night'));shown=''}
   if(on&&key&&!ready)return; // 終値が届いてから1回だけ読み込む
-  const ref=s=>on&&q[s]?.c>0?+q[s].c.toFixed(4):0;
-  const sig=syms.map(s=>s+ref(s)).join()+dark.matches;if(sig===shown)return;shown=sig;$('nbox').replaceChildren();
-  if(!syms.length)return;
-  const f=el('iframe');f.title='オーバーナイト株価';f.style.height=(90+36*syms.reduce((n,s)=>n+(ref(s)?3:2),0))+'px';
-  f.src=tv('market-quotes',{symbolsGroups:syms.map(s=>{const c=ref(s),b='BOATS:'+s;return{name:s,symbols:[{name:b,displayName:'夜間の株価'},...(c?[{name:'('+b+'/'+c+'-1)*100',displayName:'終値との差（%）'}]:[])]}}),showSymbolLogo:false});
+  const today=nyDay(Date.now()/1000); // 当日朝の株価が混ざったら、前日終値を基準にする
+  const ref=s=>{const d=q[s];if(!on||!(d?.c>0))return 0;return +(early&&nyDay(d.t)===today?d.pc:d.c).toFixed(4)};
+  const sig=live.map(s=>s+ref(s)).join()+dark.matches;if(sig===shown)return;shown=sig;$('nbox').replaceChildren();
+  if(!live.length)return;
+  const f=el('iframe');f.title='オーバーナイト株価';f.style.height=(90+36*live.reduce((n,s)=>n+(ref(s)?3:2),0))+'px';
+  f.src=tv('market-quotes',{symbolsGroups:live.map(s=>{const c=ref(s),b='BOATS:'+s;return{name:s,symbols:[{name:b,displayName:'夜間の株価'},...(c?[{name:'('+b+'/'+c+'-1)*100',displayName:'終値との差（%）'}]:[])]}}),showSymbolLogo:false});
   $('nbox').append(f)}
 dark.addEventListener('change',night);setInterval(night,30000);
 $('setup').hidden=!!key;$('setup2').hidden=!key||!!key2;tone();draw();night();update();
