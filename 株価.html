@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="株価ボード">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAETklEQVR4Xu3dUZLSQBAGYLQ8jx5NvYh6NW/kA1XUFiyY7mRmurPf9wzJmP73nwC7+Onr918XeM9nl4VnhAPhIE5zoDmI0xxoDuI0B5qDOM2B5iBOc6A5iNMcaA7iNAeagzjNgeYgTnOgOYjTHGgO4jQHmoM4zYHmIE5zoDmI0xxoDuI0B5qDOM2B5iBOc6A5iNMcaA7iNAeagzjNgeYgTnOgOYjTHGgO4jRHG3///Jy8VuHo4ZqMyfkQjmb+/vk5LSLC0cBjGubkQziqe5aDCfn45D8ArGxLAr79+D3on6A52tsSoBzNUVd06odXiOYoKpqMES90haOiRDIuF83BRJqjnCK1cbkIRzF1kiEctZRKhnDwinuOKqrVhuaoomAyhKOxw98PfWRbWS9XGxMIx2K5ZEyoDdvKYpWTIRz9zOmMK9vKMrnamEk41sglY2ZtaI41WiRDOHjFtjJbl9rQHLM1SoZwTNUrGcKBe44C2tWG5pikYzKEo67J73e9y0vZ4XK1UcGXCos41t0w1v4I5pKxds03Z/tb2WfDWHK5WyfjVPccr7/yJjen+ZaE+JmT3HNsmf3ML0wa8WfN850hHFuScRN6cFruLKVq4wzbSmIMiaeE5I5fLRntw5Ebw7Xz08/9OBpvK/unu/8Ij3LHLFgbjZsjN4OjZvlMblU1k3G59HyfIzeD1/ZPKLeq/ecdp9+2kpvBfw06bGvNwjF0hHsOnntu5dpotq3kBpAQnVluYdGzzNemOXIDyJlwrvrJaPNqZcK07mw/4/ZHttPgU9m1V//1j3hubS1qo0Fz5K7+gd/Y+mIBubV1SUb1cOSu/i0Z3378PmQS6WU8OmQ909S9IU2P5G4Ah8zj8bOY9PIaKRqO9KV/NwqH5OPtr2jklnfUMqapeEOau/Rb7jPSR96vXTIq3nOk57fl6m95DDe1tpWhybhako8lJ92v0LYyIRlvpU8X1TQZhbaV9KjSlz79xJA5ZxmkxLYyPxkLt5hG1m8rq5IxYYtpXRvrt5UKyRh0l9o9GYvDUSQZI7aYEyRjZThKJeOWj3MM9ShrbkgLJuNmfz72H6GIBeGonIz9W8xpkrHgd0jrJ2PPq5gzJWP2PUevZAx6FdPIvG2lXTKiW8zJamPettI0GRu3mPPF4mpGc5wgGW9/9fBuXzhrMmY0xzmS8TGNbQ7JaG1gOCSju1HhkIwTGBIOyTiH48MhGadxfDhyL+1yz2Ko48OReNdZMmoaEo5QPiSjrFHh2JgPyahsYDj+mw/JKG5sOF7kQzLqGx6Od/MhGS3MCMddPiSji0nhePGRN2Wt/4s3yprXHLQjHDwlHAgHcZoDzUGc5kBzEKc50BzEaQ40B3GaA81BnOZAcxCnOdAcxGkONAdxmgPNQZzmQHMQpznQHMRpDjQHcZoDzUGc5kBzEKc50BzEaQ40B3GaA81BnOZAcxCnOdAcxGkONAdxmoOn/gEggGoiNErHRwAAAABJRU5ErkJggg==">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAETklEQVR4Xu3dUZLSQBAGYLQ8jx5NvYh6NW/kA1XUFiyY7mRmurPf9wzJmP73nwC7+Onr918XeM9nl4VnhAPhIE5zoDmI0xxoDuI0B5qDOM2B5iBOc6A5iNMcaA7iNAeagzjNgeYgTnOgOYjTHGgO4jQHmoM4zYHmIE5zoDmI0xxoDuI0B5qDOM2B5iBOc6A5iNMcaA7iNAeagzjNgeYgTnOgOYjTHGgO4jRHG3///Jy8VuHo4ZqMyfkQjmb+/vk5LSLC0cBjGubkQziqe5aDCfn45D8ArGxLAr79+D3on6A52tsSoBzNUVd06odXiOYoKpqMES90haOiRDIuF83BRJqjnCK1cbkIRzF1kiEctZRKhnDwinuOKqrVhuaoomAyhKOxw98PfWRbWS9XGxMIx2K5ZEyoDdvKYpWTIRz9zOmMK9vKMrnamEk41sglY2ZtaI41WiRDOHjFtjJbl9rQHLM1SoZwTNUrGcKBe44C2tWG5pikYzKEo67J73e9y0vZ4XK1UcGXCos41t0w1v4I5pKxds03Z/tb2WfDWHK5WyfjVPccr7/yJjen+ZaE+JmT3HNsmf3ML0wa8WfN850hHFuScRN6cFruLKVq4wzbSmIMiaeE5I5fLRntw5Ebw7Xz08/9OBpvK/unu/8Ij3LHLFgbjZsjN4OjZvlMblU1k3G59HyfIzeD1/ZPKLeq/ecdp9+2kpvBfw06bGvNwjF0hHsOnntu5dpotq3kBpAQnVluYdGzzNemOXIDyJlwrvrJaPNqZcK07mw/4/ZHttPgU9m1V//1j3hubS1qo0Fz5K7+gd/Y+mIBubV1SUb1cOSu/i0Z3378PmQS6WU8OmQ909S9IU2P5G4Ah8zj8bOY9PIaKRqO9KV/NwqH5OPtr2jklnfUMqapeEOau/Rb7jPSR96vXTIq3nOk57fl6m95DDe1tpWhybhako8lJ92v0LYyIRlvpU8X1TQZhbaV9KjSlz79xJA5ZxmkxLYyPxkLt5hG1m8rq5IxYYtpXRvrt5UKyRh0l9o9GYvDUSQZI7aYEyRjZThKJeOWj3MM9ShrbkgLJuNmfz72H6GIBeGonIz9W8xpkrHgd0jrJ2PPq5gzJWP2PUevZAx6FdPIvG2lXTKiW8zJamPettI0GRu3mPPF4mpGc5wgGW9/9fBuXzhrMmY0xzmS8TGNbQ7JaG1gOCSju1HhkIwTGBIOyTiH48MhGadxfDhyL+1yz2Ko48OReNdZMmoaEo5QPiSjrFHh2JgPyahsYDj+mw/JKG5sOF7kQzLqGx6Od/MhGS3MCMddPiSji0nhePGRN2Wt/4s3yprXHLQjHDwlHAgHcZoDzUGc5kBzEKc50BzEaQ40B3GaA81BnOZAcxCnOdAcxGkONAdxmgPNQZzmQHMQpznQHMRpDjQHcZoDzUGc5kBzEKc50BzEaQ40B3GaA81BnOZAcxCnOdAcxGkONAdxmoOn/gEggGoiNErHRwAAAABJRU5ErkJggg==">
+<title>株価ボード</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef3f5);--sub:light-dark(#55636b,#a3b3bb);--panel:light-dark(#e3ecf0,#1b2930);--line:light-dark(#c9d6dc,#2f414a);--accent:light-dark(#2e6f8e,#7cc0de);--green:light-dark(#087a48,#4cd08f);--red:light-dark(#c8140c,#ff8078);--up:var(--green);--down:var(--red)}
+:root.jp{--up:var(--red);--down:var(--green)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif}
+main{max-width:1000px;margin:auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between}
+h1{font-size:28px;line-height:1.2;margin:0}
+p{margin:0}
+#status{color:var(--sub);font-size:14px}
+#msg{margin-top:12px;padding:10px 12px;background:var(--panel);border-radius:6px;font-size:14px}
+[hidden]{display:none!important}
+input,select,button{font:inherit;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}
+button{cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#10191e);font-weight:600}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+form{display:flex;gap:8px}form input{flex:1}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin:16px 0}
+#setup{margin-top:16px;padding:16px;background:var(--panel);border-radius:8px}
+#setup h2{font-size:18px;margin:0 0 6px}#setup ol{margin:0 0 12px;padding-left:1.4em}
+a{color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:13px;font-weight:500;color:var(--sub);text-align:right;padding:6px 8px;border-bottom:2px solid var(--ink)}
+td{text-align:right;padding:12px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+.sym{font-weight:700;font-size:18px}.time{display:block;color:var(--sub);font-size:13px}
+.now{font-size:22px;font-weight:700}
+.chg b{display:block;font-size:17px}.chg span{font-size:13px}
+.up{color:var(--up)}.down{color:var(--down)}.bad{color:var(--red)}
+.act{width:1%;padding-right:0}.act button{min-width:44px;padding:0;border-color:transparent;color:var(--sub);background:none}
+details{margin-top:20px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--accent)}
+.opts{display:grid;gap:12px;max-width:520px}.opts label{display:flex;gap:8px;align-items:center}
+.note{color:var(--sub);font-size:13px;margin-top:16px}
+@media(max-width:640px){main{padding-top:14px}h1{font-size:24px}.range{display:none}.bar{grid-template-columns:1fr auto}.bar form{grid-column:1/-1}td{padding:10px 4px}th{padding:6px 4px}.now{font-size:19px}.sym{font-size:17px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>株価ボード</h1><p id="status" role="status">APIキー未設定</p></header>
+<p id="msg" role="alert" hidden></p>
+
+<section id="setup">
+<h2>最初に1回だけ：無料のAPIキーを設定</h2>
+<ol><li><a href="https://finnhub.io/register" target="_blank" rel="noopener noreferrer">Finnhub</a>で無料登録する</li><li>ダッシュボードに出るAPI keyをコピーして、下に貼る</li></ol>
+<form id="keyForm"><input id="key" type="password" autocomplete="off" aria-label="FinnhubのAPIキー" placeholder="APIキー"><button class="main">保存</button></form>
+</section>
+
+<div class="bar">
+<form id="addForm"><input id="add" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="追加するティッカー" placeholder="ティッカーを追加（例: AAPL, NVDA）"><button class="main">追加</button></form>
+<select id="sort" aria-label="並び順"><option value="manual">登録順</option><option value="desc">上昇率が高い順</option><option value="asc">下落率が大きい順</option><option value="name">名前順</option></select>
+<button id="refresh">更新</button>
+</div>
+
+<table><thead><tr><th>銘柄</th><th>前日終値</th><th>現在値</th><th>前日比</th><th class="range">当日の安値〜高値</th><th class="act"></th></tr></thead><tbody id="rows"></tbody></table>
+
+<details><summary>設定</summary><div class="opts">
+<label><input id="jp" type="checkbox" style="min-height:20px;width:20px"> 日本式の色にする（上昇を赤、下落を緑）</label>
+<div><button id="editKey">APIキーを変更</button> <button id="delKey">APIキーを削除</button></div>
+</div></details>
+<p class="note">米国株専用、単位はドル。時刻は日本時間。取引時間外の「現在値」は直近の通常取引の価格で、「前日終値」はその1つ前の取引日の終値です。APIキーと銘柄リストはこのブラウザーに保存されます。</p>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const load=(k,d)=>{try{const v=localStorage.getItem('board.'+k);return v===null?d:JSON.parse(v)}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem('board.'+k,JSON.stringify(v))}catch{say('このブラウザーでは設定を保存できません。閉じると消えます。')}};
+let syms=load('syms',['KEEL','HIVE','LUNR','RDW']),key=load('key',''),sort=load('sort','manual'),jp=load('jp',false);
+const q={};let busy=false,again=false,timer=0,nextAt=0;
+const fmt=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:Math.abs(n)<1?4:2});
+const sign=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
+const tf=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let sticky=false;
+function say(t){sticky=false;$('msg').textContent=t;$('msg').hidden=!t}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+function pct(s){const d=q[s];return d&&d.c?(d.c-d.pc)/d.pc*100:null}
+
+function draw(){
+  let list=[...syms];
+  if(sort==='name')list.sort();
+  if(sort==='desc'||sort==='asc')list.sort((a,b)=>{const x=pct(a),y=pct(b);if(x===null)return y===null?0:1;if(y===null)return -1;return sort==='desc'?y-x:x-y});
+  $('rows').replaceChildren(...list.map(s=>{
+    const d=q[s]||{},ok=!!d.c,tr=el('tr'),name=el('td');
+    name.append(el('span','sym',s),el('span','time'+(d.err?' bad':''),d.err||(ok&&d.t?tf.format(d.t*1000):'')));
+    const chg=el('td','chg');
+    if(ok){const c=Math.round((d.c-d.pc)*1e4)/1e4,p=pct(s);chg.classList.add(c>0?'up':c<0?'down':'flat');chg.append(el('b','',sign(p)+'%'),el('span','',sign(c)))}else chg.textContent='—';
+    const act=el('td','act'),b=el('button','','×');b.setAttribute('aria-label',s+'を削除');
+    b.onclick=()=>{syms=syms.filter(x=>x!==s);delete q[s];save('syms',syms);draw()};act.append(b);
+    tr.append(name,el('td','prev',ok?fmt(d.pc):'—'),el('td','now',ok?fmt(d.c):'—'),chg,el('td','range',ok&&d.l&&d.h?fmt(d.l)+' 〜 '+fmt(d.h):'—'),act);
+    return tr}));
+  if(!syms.length){const tr=el('tr'),td=el('td','','銘柄がありません。上の欄から追加してください。');td.colSpan=6;tr.append(td);$('rows').append(tr)}
+}
+
+async function get(s){
+  const r=await fetch('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(s)+'&token='+encodeURIComponent(key),{cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)});
+  if(r.status===401)throw Error('key');
+  if(r.status===429)throw Error('limit');
+  if(r.status===403)return{err:'無料プラン対象外'};
+  if(!r.ok)throw Error('http');
+  const d=await r.json();
+  return d.c&&d.pc?d:{err:'データなし'};
+}
+
+// 無料枠は1分60回。1銘柄1回なので、銘柄数に応じて間隔を延ばす
+const gap=()=>Math.max(15000,syms.length*1300);
+function plan(ms){clearTimeout(timer);nextAt=Date.now()+ms;timer=setTimeout(()=>update(),ms)}
+
+async function update(){
+  if(!key)return;
+  if(document.hidden)return;
+  if(busy){again=true;return}
+  busy=true;again=false;clearTimeout(timer);$('refresh').disabled=true;$('status').textContent='更新中…';
+  let delay=gap(),fail=0,stop='';
+  for(const s of [...syms]){
+    if(!syms.includes(s))continue;
+    try{const d=await get(s);if(syms.includes(s))q[s]=d}
+    catch(e){
+      if(e.message==='key'||e.message==='limit'){stop=e.message;break}
+      fail++;if(syms.includes(s))q[s]={...q[s],err:q[s]?.c?'更新失敗（前回の値）':'取得失敗'};
+    }
+    draw();await wait(120);
+  }
+  draw();busy=false;$('refresh').disabled=false;
+  if(stop==='key'){say('APIキーが正しくないようです。設定し直してください。');$('setup').hidden=false;$('status').textContent='停止中';return}
+  if(stop==='limit'){say('無料枠の回数上限に達しました。1分後に再開します。');delay=60000}
+  else if(fail||!sticky)say(fail?fail+'銘柄を取得できませんでした。通信状況を確認してください。次の更新で再試行します。':'');
+  $('status').textContent=(stop||fail?'一部未更新 ':'更新 ')+new Date().toLocaleTimeString('ja-JP')+'（'+Math.round(delay/1000)+'秒ごと）';
+  plan(again&&!stop?1000:delay);
+}
+
+$('keyForm').onsubmit=e=>{e.preventDefault();const v=$('key').value.trim();if(!v)return;key=v;save('key',key);$('key').value='';$('setup').hidden=true;say('');update()};
+$('addForm').onsubmit=e=>{e.preventDefault();
+  const v=$('add').value.normalize('NFKC').toUpperCase().split(/[\s,、]+/).filter(Boolean),bad=v.filter(s=>!/^[A-Z][A-Z0-9.\-]{0,9}$/.test(s));
+  const add=[...new Set(v)].filter(s=>!bad.includes(s)&&!syms.includes(s));
+  if(!v.length)return;
+  syms.push(...add);save('syms',syms);$('add').value='';draw();
+  say(bad.length?'追加できない形式です: '+bad.join(', ')+'（米国株のティッカーのみ対応）':'');sticky=bad.length>0;
+  if(add.length&&key)busy?again=true:update()};
+$('sort').value=sort;$('sort').onchange=()=>{sort=$('sort').value;save('sort',sort);draw()};
+$('refresh').onclick=()=>key?update():$('key').focus();
+$('jp').checked=jp;const tone=()=>document.documentElement.classList.toggle('jp',jp);
+$('jp').onchange=()=>{jp=$('jp').checked;save('jp',jp);tone()};
+$('editKey').onclick=()=>{$('setup').hidden=false;$('key').focus()};
+$('delKey').onclick=()=>{key='';save('key','');clearTimeout(timer);$('setup').hidden=false;$('status').textContent='APIキー未設定'};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&key&&!busy)plan(Math.max(0,nextAt-Date.now()))});
+$('setup').hidden=!!key;tone();draw();update();
+}
+</script>
+</body>
+</html>
