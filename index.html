@@ -44,7 +44,8 @@ details{margin-top:20px;border-top:1px solid var(--line);padding-top:8px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--accent)}
 .opts{display:grid;gap:12px;max-width:520px}.opts label{display:flex;gap:8px;align-items:center}
 .note{color:var(--sub);font-size:13px;margin-top:16px}
-tr.main td{border-bottom:0;padding-bottom:4px}tr.per td{padding:0 0 12px;text-align:left}
+tr.main td{border-bottom:0;padding-bottom:4px}.pre{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;padding:2px 0 8px;font-variant-numeric:tabular-nums}.pre small{color:var(--sub);font-size:13px}.pre b{font-size:18px}.pre i{font-style:normal;font-size:15px;font-weight:600}
+tr.per td{padding:0 0 12px;text-align:left}
 .strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--panel);border-radius:6px;padding:6px 2px;text-align:center;font-size:13px;line-height:1.35}
 .strip small{display:block;color:var(--sub);font-size:12px}.strip b{font-weight:600}
 a.sym{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
@@ -94,7 +95,7 @@ a.sym{color:var(--ink);text-decoration:underline;text-decoration-color:var(--lin
 <div><button id="editKey">APIキーを変更</button> <button id="delKey">APIキーを削除</button></div>
 <div><button id="editKey2">1ヶ月用のキーを変更</button> <button id="delKey2">1ヶ月用のキーを削除</button></div>
 </div></details>
-<p class="note">銘柄名を押すとチャートに移動します。5日〜1年の騰落率は、2つ目のキーを入れると日々の終値から計算します（1ヶ月は1ヶ月前の同日、年初来は前年最後の終値が起点）。米国株専用、単位はドル。時刻は日本時間。取引時間外の「現在値」は直近の通常取引の価格で、「前日終値」はその1つ前の取引日の終値です。APIキーと銘柄リストはこのブラウザーに保存されます。</p>
+<p class="note">銘柄名を押すとチャートに移動します。「プレ」はプレマーケットの直近の約定で、％は通常取引の終値と比べた値です。5日〜1年の騰落率は、2つ目のキーを入れると日々の終値から計算します（1ヶ月は1ヶ月前の同日、年初来は前年最後の終値が起点）。米国株専用、単位はドル。時刻は日本時間。取引時間外の「現在値」は直近の通常取引の価格で、「前日終値」はその1つ前の取引日の終値です。APIキーと銘柄リストはこのブラウザーに保存されます。</p>
 </main>
 
 <script>
@@ -134,6 +135,7 @@ function draw(){
       const b=base[s]?.b?.[k||'1M'],own=ok&&b?(d.c-b)/b*100:undefined;
       if(k||own!==undefined||key2)cell(label,own??per[s]?.v?.[k]);
       else{const m=el('a');m.href='#setup2';m.append(el('small','','1ヶ月'),el('b','','設定'));m.onclick=e=>{e.preventDefault();$('setup2').hidden=false;$('setup2').scrollIntoView({behavior:'smooth'})};st.append(m)}}
+    if(phase()==='pre'){const w=el('div','pre');w.dataset.s=s;paintPre(w);pd.append(w)}
     pd.append(st);p2.append(pd);return [tr,p2]}));
   if(!syms.length){const tr=el('tr'),td=el('td','','銘柄がありません。上の欄から追加してください。');td.colSpan=6;tr.append(td);$('rows').append(tr)}
 }
@@ -149,6 +151,41 @@ async function get(s){
 }
 
 // 日々の終値から各期間の起点を決める。起点は「最終取引日のN ヶ月前」以前で最も新しい終値（年初来は前年最後の終値）
+// 直近の通常取引の終値。当日の値が混ざっていたら前日終値を使う
+const lastClose=s=>{const d=q[s];return d?.c>0?(nyDay(d.t)===nyDay(Date.now()/1000)&&phase()==='pre'?d.pc:d.c):0};
+// プレマーケット: 約定が届くたびに更新（日本時間18:00〜23:30、夏時間は17:00〜22:30）
+let prem=load('prem',{}),ws=null,wsKey='',subs=new Set(),dirty=false,wsMsg='',retryAt=0,tries=0;
+const hms=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function paintPre(w){
+  const s=w.dataset.s,x=prem[s],c=lastClose(s);
+  if(!x||nyDay(x.t/1000)!==nyDay(Date.now()/1000)){w.replaceChildren(el('small','','プレマーケット：'+(wsMsg||'次の取引を待っています…')));return}
+  const p=c?(x.p-c)/c*100:null;
+  w.replaceChildren(el('small','','プレ'),el('b','',fmt(x.p)));
+  if(p!==null)w.append(el('i',p>0?'up':p<0?'down':'',(p>0?'+':p<0?'−':'')+Math.abs(p).toFixed(2)+'%'));
+  w.append(el('small','',hms.format(x.t)+(wsMsg?'・'+wsMsg:'')))}
+const paintAll=()=>document.querySelectorAll('.pre').forEach(paintPre);
+function stopWs(){const o=ws;ws=null;subs.clear();if(o){o.onclose=o.onmessage=o.onerror=o.onopen=null;o.close()}}
+function sync(){
+  if(ws?.readyState!==1)return;
+  const want=new Set(syms.slice(0,50));
+  for(const s of subs)if(!want.has(s)){ws.send(JSON.stringify({type:'unsubscribe',symbol:s}));subs.delete(s)}
+  for(const s of want)if(!subs.has(s)){ws.send(JSON.stringify({type:'subscribe',symbol:s}));subs.add(s)}}
+function live(){
+  if(phase()!=='pre'||!key||document.hidden){if(ws)stopWs();return}
+  if(ws&&wsKey!==key)stopWs();
+  if(ws){sync();return}
+  if(Date.now()<retryAt)return;
+  wsKey=key;const w=ws=new WebSocket('wss://ws.finnhub.io?token='+encodeURIComponent(key));
+  w.onopen=()=>{wsMsg='';sync();paintAll()};
+  w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
+    if(m.type==='error'){wsMsg='接続エラー';dirty=true;return}
+    if(m.type!=='trade'||!Array.isArray(m.data))return;
+    tries=0;
+    for(const x of m.data)if(syms.includes(x.s)&&x.p>0&&x.t>0&&phase(new Date(x.t))==='pre'&&!(prem[x.s]?.t>x.t)){prem[x.s]={p:x.p,t:x.t};dirty=true}};
+  w.onclose=()=>{if(ws!==w)return;ws=null;subs.clear();tries++;retryAt=Date.now()+Math.min(60000,3000*2**tries);wsMsg='再接続中';paintAll()}}
+let lastPh=null;
+setInterval(()=>{const ph=phase();if(ph!==lastPh){lastPh=ph;draw();night()}live();if(dirty){dirty=false;paintAll();try{localStorage.setItem('board.prem',JSON.stringify(prem))}catch{}}},1000);
+addEventListener('pagehide',stopWs);
 const nyDay=t=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(t*1000);
 function back(day,n){const [y,m,d]=day.split('-').map(Number),x=new Date(Date.UTC(y,m-1-n,1)),last=new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).getUTCDate();x.setUTCDate(Math.min(d,last));return x.toISOString().slice(0,10)}
 function anchors(rows,day){
@@ -226,7 +263,7 @@ $('halt').value=halt.join(', ');
 $('haltForm').onsubmit=e=>{e.preventDefault();halt=[...new Set($('halt').value.normalize('NFKC').toUpperCase().split(/[\s,、]+/).filter(Boolean))];save('halt',halt);$('halt').value=halt.join(', ');night()};
 $('editKey').onclick=()=>{$('setup').hidden=false;$('key').focus()};
 $('delKey').onclick=()=>{key='';save('key','');clearTimeout(timer);$('setup').hidden=false;$('status').textContent='APIキー未設定'};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&key&&!busy)plan(Math.max(0,nextAt-Date.now()))});
+document.addEventListener('visibilitychange',()=>{retryAt=0;live();if(!document.hidden&&key&&!busy)plan(Math.max(0,nextAt-Date.now()))});
 // 夜間市場: 米東部 日〜木 20:00 〜 翌4:00
 const nyf=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hourCycle:'h23'});
 // 米国の休場日。その日の取引に当たる夜間（前日20:00〜）も休み
@@ -257,11 +294,10 @@ function charts(){
 function night(){charts();
   const live=syms.filter(s=>!halt.includes(s)),off=syms.filter(s=>halt.includes(s));
   $('noff').hidden=!off.length;$('noff').textContent=off.join('・')+'：夜間市場（Blue Ocean）で取引停止中のため、価格を出していません。';
-  const ph=phase(),on=!!ph,early=ph==='pre'||ph==='night'&&+nyf.formatToParts(new Date()).find(x=>x.type==='hour').value<10;$('nstate').textContent=ph==='night'?'（取引時間中）':ph?'（終了・最後の価格）':'（時間外・直近の価格）';
-  if(on!==pos){pos=on;on?$('day').before($('night')):$('day').after($('night'));shown=''}
+  const ph=phase(),on=!!ph;$('nstate').textContent=ph==='night'?'（取引時間中）':ph?'（終了・最後の価格）':'（時間外・直近の価格）';
+  const top=ph==='night';if(top!==pos){pos=top;top?$('day').before($('night')):$('day').after($('night'));shown=''}
   if(on&&key&&!ready)return; // 終値が届いてから1回だけ読み込む
-  const today=nyDay(Date.now()/1000); // 当日朝の株価が混ざったら、前日終値を基準にする
-  const ref=s=>{const d=q[s];if(!on||!(d?.c>0))return 0;return +(early&&nyDay(d.t)===today?d.pc:d.c).toFixed(4)};
+  const ref=s=>on?+lastClose(s).toFixed(4):0;
   const sig=live.map(s=>s+ref(s)).join()+dark.matches;if(sig===shown)return;shown=sig;$('nbox').replaceChildren();
   if(!live.length)return;
   const f=el('iframe');f.title='オーバーナイト株価';f.style.height=(90+36*live.reduce((n,s)=>n+(ref(s)?3:2),0))+'px';
